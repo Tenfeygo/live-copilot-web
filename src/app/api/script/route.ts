@@ -21,18 +21,30 @@ const responseSchema = z.object({
 function createMiniMaxClient(apiKey: string) {
   return new OpenAI({
     apiKey,
-    baseURL: process.env.MINIMAX_BASE_URL || "https://api.minimaxi.com/v1",
+    baseURL: process.env.MINIMAX_BASE_URL || "https://api.minimax.io/v1",
   });
 }
 
+function normalizeModelJsonText(raw: string) {
+  const withoutFence = raw
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/\s*```$/i, "");
+
+  // Remove control chars that often break JSON parsing from model output.
+  return withoutFence.replace(/[\u0000-\u001f]/g, " ");
+}
+
 function extractJsonPayload(raw: string) {
+  const normalized = normalizeModelJsonText(raw);
+
   try {
-    return JSON.parse(raw);
+    return JSON.parse(normalized);
   } catch {
-    const start = raw.indexOf("{");
-    const end = raw.lastIndexOf("}");
+    const start = normalized.indexOf("{");
+    const end = normalized.lastIndexOf("}");
     if (start !== -1 && end > start) {
-      return JSON.parse(raw.slice(start, end + 1));
+      return JSON.parse(normalized.slice(start, end + 1));
     }
     throw new Error("model output is not valid JSON");
   }
